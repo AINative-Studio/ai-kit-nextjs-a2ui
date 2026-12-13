@@ -65,6 +65,31 @@ describe('A2UIEdgeHandler', () => {
     expect(response.status).toBe(400)
   })
 
+  it('returns a 400 response for a POST request with valid JSON in the wrong shape', async () => {
+    const handler = A2UIEdgeHandler({ agentUrl: 'wss://agent.example.com' })
+    const request = new Request('https://example.com/api/a2ui', {
+      method: 'POST',
+      body: JSON.stringify({ foo: 'bar' }),
+    })
+
+    const response = await handler(request)
+    expect(response.status).toBe(400)
+    const body = await response.json()
+    expect(body.error).toContain('surfaceId')
+  })
+
+  it('returns a 500 response when fetchA2UIState rejects on GET', async () => {
+    vi.spyOn(fetchA2UIStateModule, 'fetchA2UIState').mockRejectedValue(new Error('agent unreachable'))
+
+    const handler = A2UIEdgeHandler({ agentUrl: 'wss://agent.example.com' })
+    const request = new Request('https://example.com/api/a2ui', { method: 'GET' })
+
+    const response = await handler(request)
+    expect(response.status).toBe(500)
+    const body = await response.json()
+    expect(body.error).toContain('agent unreachable')
+  })
+
   it('returns a 500 response when sendAgentAction rejects', async () => {
     vi.spyOn(sendAgentActionModule, 'sendAgentAction').mockRejectedValue(new Error('connection failed'))
 

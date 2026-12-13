@@ -99,4 +99,18 @@ describe('fetchInitialSurface', () => {
 
     ;(globalThis as unknown as { WebSocket: typeof MockWebSocket }).WebSocket = MockWebSocket
   })
+
+  it('wraps a non-Error rejection (e.g. a thrown string) in a real Error', async () => {
+    class ThrowingWebSocket {
+      constructor() {
+        // eslint-disable-next-line @typescript-eslint/no-throw-literal
+        throw 'constructor exploded'
+      }
+    }
+    ;(globalThis as unknown as { WebSocket: unknown }).WebSocket = ThrowingWebSocket
+
+    await expect(fetchInitialSurface('wss://agent.example.com')).rejects.toThrow('constructor exploded')
+
+    ;(globalThis as unknown as { WebSocket: typeof MockWebSocket }).WebSocket = MockWebSocket
+  })
 })

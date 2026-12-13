@@ -154,4 +154,25 @@ describe('sendAgentAction', () => {
 
     ;(globalThis as unknown as { WebSocket: typeof MockWebSocket }).WebSocket = MockWebSocket
   })
+
+  it('wraps a non-Error rejection (e.g. a thrown string) in a real Error', async () => {
+    class ThrowingWebSocket {
+      constructor() {
+        // eslint-disable-next-line @typescript-eslint/no-throw-literal
+        throw 'constructor exploded'
+      }
+    }
+    ;(globalThis as unknown as { WebSocket: unknown }).WebSocket = ThrowingWebSocket
+
+    await expect(
+      sendAgentAction({
+        agentUrl: 'wss://agent.example.com',
+        surfaceId: 'surface-1',
+        action: 'submit',
+        data: {},
+      })
+    ).rejects.toThrow('constructor exploded')
+
+    ;(globalThis as unknown as { WebSocket: typeof MockWebSocket }).WebSocket = MockWebSocket
+  })
 })
