@@ -18,7 +18,7 @@
  * }
  * ```
  */
-import { A2UIRenderer } from './A2UIClientBoundary'
+import { A2UIRenderer } from '../shared/A2UIClientBoundary'
 import { fetchInitialSurface, type FetchInitialSurfaceOptions } from './fetchInitialSurface'
 
 export interface A2UIServerRendererProps extends FetchInitialSurfaceOptions {

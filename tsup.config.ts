@@ -14,8 +14,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 // via its public config surface - re-inject the directive as a build
 // output post-processing step instead.
 const DIRECTIVE_FILES: Array<{ file: string; directive: string }> = [
-  { file: 'dist/server/A2UIClientBoundary.js', directive: 'use client' },
-  { file: 'dist/server/A2UIClientBoundary.cjs', directive: 'use client' },
+  { file: 'dist/shared/A2UIClientBoundary.js', directive: 'use client' },
+  { file: 'dist/shared/A2UIClientBoundary.cjs', directive: 'use client' },
   // actions/index.ts re-exports the Server Actions in src/actions/a2ui.ts
   // (the only file in this package actually marked 'use server') - the
   // bundled output needs the directive at its own top for Next.js to
@@ -28,7 +28,7 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     'server/index': 'src/server/index.ts',
-    'server/A2UIClientBoundary': 'src/server/A2UIClientBoundary.tsx',
+    'shared/A2UIClientBoundary': 'src/shared/A2UIClientBoundary.tsx',
     'actions/index': 'src/actions/index.ts',
     'streaming/index': 'src/streaming/index.ts',
     'edge/index': 'src/edge/index.ts',
@@ -41,12 +41,12 @@ export default defineConfig({
   splitting: false,
   minify: false,
   treeshake: true,
-  // A2UIClientBoundary.tsx is marked external here too so that
-  // A2UIServerRenderer.tsx's relative import of it resolves, at
-  // runtime, to its own separately-built dist file (which carries the
-  // re-injected 'use client' directive) instead of getting inlined a
-  // second time without one.
-  external: ['react', 'react-dom', 'next', './A2UIClientBoundary'],
+  // A2UIClientBoundary.tsx is marked external here too (by every
+  // relative specifier that imports it) so that importers' compiled
+  // output resolves it, at runtime, to its own separately-built dist
+  // file (which carries the re-injected 'use client' directive)
+  // instead of getting inlined a second time without one.
+  external: ['react', 'react-dom', 'next', './A2UIClientBoundary', '../shared/A2UIClientBoundary'],
   target: 'es2022',
   outDir: 'dist',
   onSuccess: async () => {

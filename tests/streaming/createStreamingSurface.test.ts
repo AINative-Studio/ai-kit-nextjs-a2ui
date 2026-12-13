@@ -1,0 +1,221 @@
+/**
+ * createStreamingSurface Tests
+ * TDD: RED phase - Write failing tests first
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { createStreamingSurface } from '../../src/streaming/createStreamingSurface'
+
+let lastWebSocketInstance: MockWebSocket | null = null
+
+class MockWebSocket {
+  static CONNECTING = 0
+  static OPEN = 1
+  static CLOSING = 2
+  static CLOSED = 3
+
+  readyState = MockWebSocket.CONNECTING
+  onopen: ((event: Event) => void) | null = null
+  onclose: ((event: CloseEvent) => void) | null = null
+  onerror: ((event: Event) => void) | null = null
+  onmessage: ((event: MessageEvent) => void) | null = null
+  closeCalls = 0
+
+  constructor(public url: string) {
+    lastWebSocketInstance = this
+    setTimeout(() => {
+      this.readyState = MockWebSocket.OPEN
+      if (this.onopen) this.onopen(new Event('open'))
+    }, 10)
+  }
+
+  send(): void {}
+
+  close(): void {
+    this.closeCalls += 1
+    this.readyState = MockWebSocket.CLOSED
+    if (this.onclose) this.onclose(new CloseEvent('close'))
+  }
+}
+
+class MockCloseEvent extends Event {
+  constructor(type: string) {
+    super(type)
+  }
+}
+;(globalThis as unknown as { CloseEvent: typeof MockCloseEvent }).CloseEvent = MockCloseEvent
+;(globalThis as unknown as { WebSocket: typeof MockWebSocket }).WebSocket = MockWebSocket
+
+async function waitUntilOpen() {
+  await vi.waitFor(() => expect(lastWebSocketInstance).not.toBeNull())
+  await vi.waitFor(() => expect(lastWebSocketInstance!.readyState).toBe(MockWebSocket.OPEN))
+}
+
+async function readSuccessfully<T>(read: () => T): Promise<T> {
+  for (let i = 0; i < 10; i++) {
+    try {
+      return read()
+    } catch (thrown) {
+      if (thrown instanceof Promise) {
+        await thrown
+        continue
+      }
+      throw thrown
+    }
+  }
+  throw new Error('read() did not resolve after 10 attempts')
+}
+
+describe('createStreamingSurface', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    lastWebSocketInstance = null
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('resolves componentAt(0) once createSurface arrives, before later components', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com')
+    await waitUntilOpen()
+
+    const resource0 = surface.componentAt(0)
+    expect(() => resource0.read()).toThrow()
+
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'createSurface',
+          surfaceId: 'surface-1',
+          components: [{ id: 'a', type: 'text', properties: { value: 'First' } }],
+          dataModel: {},
+        }),
+      })
+    )
+
+    const component = await readSuccessfully(() => resource0.read())
+    expect(component.id).toBe('a')
+
+    surface.disconnect()
+  })
+
+  it('resolves a later component slot only after an updateComponents add arrives', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com')
+    await waitUntilOpen()
+
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'createSurface',
+          surfaceId: 'surface-1',
+          components: [{ id: 'a', type: 'text', properties: { value: 'First' } }],
+          dataModel: {},
+        }),
+      })
+    )
+    await readSuccessfully(() => surface.componentAt(0).read())
+
+    const resource1 = surface.componentAt(1)
+    expect(() => resource1.read()).toThrow()
+
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'updateComponents',
+          surfaceId: 'surface-1',
+          updates: [{ id: 'b', operation: 'add', component: { id: 'b', type: 'text', properties: { value: 'Second' } } }],
+        }),
+      })
+    )
+
+    const component = await readSuccessfully(() => resource1.read())
+    expect(component.id).toBe('b')
+
+    surface.disconnect()
+  })
+
+  it('resolves expectedCount from createSurface', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com')
+    await waitUntilOpen()
+
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'createSurface',
+          surfaceId: 'surface-1',
+          components: [
+            { id: 'a', type: 'text', properties: {} },
+            { id: 'b', type: 'text', properties: {} },
+          ],
+          dataModel: {},
+        }),
+      })
+    )
+
+    await expect(surface.expectedCount).resolves.toBe(2)
+    surface.disconnect()
+  })
+
+  it('updates the data model via JSON Pointer semantics and notifies listeners', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com')
+    await waitUntilOpen()
+
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'createSurface',
+          surfaceId: 'surface-1',
+          components: [],
+          dataModel: { order: { status: 'pending' } },
+        }),
+      })
+    )
+
+    const listener = vi.fn()
+    surface.onDataModelChange(listener)
+
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'updateDataModel',
+          surfaceId: 'surface-1',
+          updates: [{ path: '/order/status', operation: 'set', value: 'shipped' }],
+        }),
+      })
+    )
+
+    expect(listener).toHaveBeenCalled()
+    expect(surface.getDataModel()).toEqual({ order: { status: 'shipped' } })
+
+    surface.disconnect()
+  })
+
+  it('rejects all pending slots when the transport errors', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com')
+    await waitUntilOpen()
+
+    const resource0 = surface.componentAt(0)
+    lastWebSocketInstance!.onerror!(new Event('error'))
+
+    await expect(
+      (async () => {
+        try {
+          resource0.read()
+        } catch (thrown) {
+          if (thrown instanceof Promise) await thrown
+          throw new Error('rethrow-check')
+        }
+      })()
+    ).rejects.toThrow()
+
+    surface.disconnect()
+  })
+
+  it('disconnects the underlying transport', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com')
+    await waitUntilOpen()
+
+    surface.disconnect()
+    expect(lastWebSocketInstance!.closeCalls).toBe(1)
+  })
+})

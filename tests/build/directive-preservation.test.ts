@@ -1,5 +1,5 @@
 /**
- * Module Directive Preservation Test (#2, #3)
+ * Module Directive Preservation Test (#2, #3, #4)
  *
  * tsup/esbuild silently drops a module-level directive ('use client',
  * 'use server') whenever esbuild bundles that file at all - even a
@@ -19,7 +19,7 @@ import path from 'node:path'
 const distDir = path.resolve(__dirname, '../../dist')
 
 describe('use client directive preservation', () => {
-  it.each(['server/A2UIClientBoundary.js', 'server/A2UIClientBoundary.cjs'])(
+  it.each(['shared/A2UIClientBoundary.js', 'shared/A2UIClientBoundary.cjs'])(
     'keeps the "use client" directive at the top of %s',
     (file) => {
       const content = readFileSync(path.join(distDir, file), 'utf8')
@@ -31,8 +31,16 @@ describe('use client directive preservation', () => {
     const esm = readFileSync(path.join(distDir, 'server/index.js'), 'utf8')
     const cjs = readFileSync(path.join(distDir, 'server/index.cjs'), 'utf8')
 
-    expect(esm).toContain("from './A2UIClientBoundary'")
-    expect(cjs).toContain("require('./A2UIClientBoundary')")
+    expect(esm).toContain("from '../shared/A2UIClientBoundary'")
+    expect(cjs).toContain("require('../shared/A2UIClientBoundary')")
+  })
+
+  it('streaming/index does not inline A2UIClientBoundary either', () => {
+    const esm = readFileSync(path.join(distDir, 'streaming/index.js'), 'utf8')
+    const cjs = readFileSync(path.join(distDir, 'streaming/index.cjs'), 'utf8')
+
+    expect(esm).toContain("from '../shared/A2UIClientBoundary'")
+    expect(cjs).toContain("require('../shared/A2UIClientBoundary')")
   })
 })
 
