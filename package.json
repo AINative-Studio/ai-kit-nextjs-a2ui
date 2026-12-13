@@ -1,0 +1,120 @@
+{
+  "name": "@ainative/ai-kit-nextjs-a2ui",
+  "version": "0.1.0-alpha.1",
+  "description": "A2UI (Agent-to-User Interface) renderer for Next.js App Router - Server Components, Server Actions, Streaming SSR, and Edge Runtime support",
+  "author": "AINative Studio <hello@ainative.studio>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AINative-Studio/ai-kit-nextjs-a2ui.git"
+  },
+  "keywords": [
+    "a2ui",
+    "agent-to-ui",
+    "agent-to-user-interface",
+    "agent",
+    "ui",
+    "web",
+    "nextjs",
+    "next.js",
+    "app-router",
+    "server-components",
+    "server-actions",
+    "streaming-ssr",
+    "edge-runtime",
+    "react",
+    "component-library",
+    "ui-components",
+    "ai",
+    "ainative",
+    "llm",
+    "typescript",
+    "ai-agents",
+    "ai-agent",
+    "agentic-ui",
+    "generative-ui",
+    "dynamic-ui",
+    "chat-ui",
+    "websocket",
+    "renderer"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js",
+      "require": "./dist/server/index.cjs"
+    },
+    "./actions": {
+      "types": "./dist/actions/index.d.ts",
+      "import": "./dist/actions/index.js",
+      "require": "./dist/actions/index.cjs"
+    },
+    "./streaming": {
+      "types": "./dist/streaming/index.d.ts",
+      "import": "./dist/streaming/index.js",
+      "require": "./dist/streaming/index.cjs"
+    },
+    "./edge": {
+      "types": "./dist/edge/index.d.ts",
+      "import": "./dist/edge/index.js",
+      "require": "./dist/edge/index.cjs"
+    },
+    "./hooks": {
+      "types": "./dist/hooks/index.d.ts",
+      "import": "./dist/hooks/index.js",
+      "require": "./dist/hooks/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "tsup --watch",
+    "build": "tsup",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\"",
+    "prepublishOnly": "npm run build && npm run test"
+  },
+  "peerDependencies": {
+    "next": "^14.0.0 || ^15.0.0 || ^16.0.0",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0"
+  },
+  "dependencies": {
+    "@ainative/ai-kit-a2ui": "^0.1.0-alpha.3",
+    "@ainative/ai-kit-a2ui-core": "^0.1.0-alpha.1"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.0.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^23.2.0",
+    "next": "^15.5.5",
+    "prettier": "^3.10.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tsup": "^8.0.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
