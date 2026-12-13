@@ -22,6 +22,14 @@ const DIRECTIVE_FILES: Array<{ file: string; directive: string }> = [
   // treat its exports as Server Actions, same stripping issue as above.
   { file: 'dist/actions/index.js', directive: 'use server' },
   { file: 'dist/actions/index.cjs', directive: 'use server' },
+  // hooks/index.ts re-exports 4 client hooks, each individually
+  // marked 'use client' in its own source file - bundling them
+  // together into one hooks/index output drops every one of those
+  // with NO build warning at all here (unlike the 'use client' cases
+  // above, which at least log "...was ignored"), confirmed by
+  // grepping the built file for the literal string.
+  { file: 'dist/hooks/index.js', directive: 'use client' },
+  { file: 'dist/hooks/index.cjs', directive: 'use client' },
 ]
 
 export default defineConfig({

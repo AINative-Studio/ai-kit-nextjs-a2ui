@@ -1,5 +1,5 @@
 /**
- * RSC Build Regression Test (#2, #4, #5)
+ * RSC Build Regression Test (#2, #4, #5, #6)
  *
  * react-dom/server's renderToString can't exercise an async Server
  * Component the way Next.js's own RSC bundler does (confirmed: it
@@ -14,8 +14,9 @@
  *
  * One `next build` invocation compiles every page in the fixture app
  * (app/page.tsx for A2UIServerRenderer, app/streaming/page.tsx for
- * A2UIStreamingRenderer, app/api/a2ui/route.ts for A2UIEdgeHandler) in
- * a single pass, so all three are covered here. For the edge route
+ * A2UIStreamingRenderer, app/api/a2ui/route.ts for A2UIEdgeHandler,
+ * app/hooks-demo/page.tsx + ClientWidget.tsx for the hooks package) in
+ * a single pass, so all four are covered here. For the edge route
  * specifically, a successful build is real evidence of edge
  * compatibility, not just a grep for Node API names: Next.js's build
  * step itself validates that a route marked `runtime = 'edge'` only
