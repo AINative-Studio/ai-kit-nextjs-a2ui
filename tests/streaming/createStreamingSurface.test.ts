@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createStreamingSurface } from '../../src/streaming/createStreamingSurface'
+import { A2UITransport } from '@ainative/ai-kit-a2ui-core/transport'
 
 let lastWebSocketInstance: MockWebSocket | null = null
 
@@ -188,6 +189,62 @@ describe('createStreamingSurface', () => {
     expect(surface.getDataModel()).toEqual({ order: { status: 'shipped' } })
 
     surface.disconnect()
+  })
+
+  it('removes a path from the data model via a "remove" update operation', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com')
+    await waitUntilOpen()
+
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'createSurface',
+          surfaceId: 'surface-1',
+          components: [],
+          dataModel: { order: { status: 'pending' } },
+        }),
+      })
+    )
+
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'updateDataModel',
+          surfaceId: 'surface-1',
+          updates: [{ path: '/order/status', operation: 'remove' }],
+        }),
+      })
+    )
+
+    expect(surface.getDataModel()).toEqual({ order: {} })
+
+    surface.disconnect()
+  })
+
+  it('rejects all pending slots when transport.connect() itself rejects', async () => {
+    const connectSpy = vi.spyOn(A2UITransport.prototype, 'connect').mockRejectedValue(new Error('connect failed'))
+
+    const surface = createStreamingSurface('wss://agent.example.com')
+    const resource0 = surface.componentAt(0)
+
+    await expect(
+      (async () => {
+        for (let i = 0; i < 10; i++) {
+          try {
+            resource0.read()
+          } catch (thrown) {
+            if (thrown instanceof Promise) {
+              await thrown
+              continue
+            }
+            throw thrown
+          }
+        }
+        throw new Error('read() did not reject after 10 attempts')
+      })()
+    ).rejects.toThrow('connect failed')
+
+    connectSpy.mockRestore()
   })
 
   it('rejects all pending slots when the transport errors', async () => {
