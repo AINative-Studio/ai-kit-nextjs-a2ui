@@ -1,15 +1,16 @@
 /**
- * 'use client' Directive Preservation Test (#2)
+ * Module Directive Preservation Test (#2, #3)
  *
- * tsup/esbuild silently drops a module-level directive ('use client')
- * whenever esbuild bundles that file at all - even a one-line
- * re-export with its only import already external - logging only a
- * build-time warning ("... was ignored"), not a build failure. This
- * is exactly the kind of regression that's invisible unless something
+ * tsup/esbuild silently drops a module-level directive ('use client',
+ * 'use server') whenever esbuild bundles that file at all - even a
+ * one-line re-export with its only import already external - logging
+ * only a build-time warning for 'use client' ("... was ignored", not
+ * even that for 'use server') and never a build failure. This is
+ * exactly the kind of regression that's invisible unless something
  * explicitly checks the built output, since `npm run build` still
  * exits 0 and `npm test`/`npm run type-check` can't see it (TypeScript
- * doesn't know what 'use client' means). Requires `npm run build` to
- * have already produced dist/ - run as part of `npm run test:build`.
+ * doesn't know what either directive means). Requires `npm run build`
+ * to have already produced dist/ - run as part of `npm run test:build`.
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -33,4 +34,14 @@ describe('use client directive preservation', () => {
     expect(esm).toContain("from './A2UIClientBoundary'")
     expect(cjs).toContain("require('./A2UIClientBoundary')")
   })
+})
+
+describe('use server directive preservation', () => {
+  it.each(['actions/index.js', 'actions/index.cjs'])(
+    'keeps the "use server" directive at the top of %s',
+    (file) => {
+      const content = readFileSync(path.join(distDir, file), 'utf8')
+      expect(content.trimStart().startsWith("'use server'")).toBe(true)
+    }
+  )
 })

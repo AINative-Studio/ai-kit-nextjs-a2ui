@@ -13,9 +13,15 @@ import { readFileSync, writeFileSync } from 'node:fs'
 // either way). This is a known tsup limitation, not something fixable
 // via its public config surface - re-inject the directive as a build
 // output post-processing step instead.
-const CLIENT_DIRECTIVE_FILES = [
-  'dist/server/A2UIClientBoundary.js',
-  'dist/server/A2UIClientBoundary.cjs',
+const DIRECTIVE_FILES: Array<{ file: string; directive: string }> = [
+  { file: 'dist/server/A2UIClientBoundary.js', directive: 'use client' },
+  { file: 'dist/server/A2UIClientBoundary.cjs', directive: 'use client' },
+  // actions/index.ts re-exports the Server Actions in src/actions/a2ui.ts
+  // (the only file in this package actually marked 'use server') - the
+  // bundled output needs the directive at its own top for Next.js to
+  // treat its exports as Server Actions, same stripping issue as above.
+  { file: 'dist/actions/index.js', directive: 'use server' },
+  { file: 'dist/actions/index.cjs', directive: 'use server' },
 ]
 
 export default defineConfig({
@@ -44,10 +50,10 @@ export default defineConfig({
   target: 'es2022',
   outDir: 'dist',
   onSuccess: async () => {
-    for (const file of CLIENT_DIRECTIVE_FILES) {
+    for (const { file, directive } of DIRECTIVE_FILES) {
       const content = readFileSync(file, 'utf8')
-      if (!content.startsWith("'use client'")) {
-        writeFileSync(file, `'use client';\n${content}`)
+      if (!content.startsWith(`'${directive}'`)) {
+        writeFileSync(file, `'${directive}';\n${content}`)
       }
     }
   },
