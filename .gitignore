@@ -1,6 +1,10 @@
 # Next.js auto-generated (fixture apps under tests/fixtures/)
 next-env.d.ts
 
+# Python agent examples (examples/*/agent/)
+__pycache__/
+*.pyc
+
 # Logs
 logs
 *.log
