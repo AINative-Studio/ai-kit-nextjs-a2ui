@@ -86,8 +86,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:build": "npm run build && BUILD_TESTS=1 vitest run tests/build/",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\"",
-    "prepublishOnly": "npm run build && npm run test"
+    "prepublishOnly": "npm run test && npm run test:build"
   },
   "peerDependencies": {
     "next": "^14.0.0 || ^15.0.0 || ^16.0.0",

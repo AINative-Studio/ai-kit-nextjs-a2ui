@@ -10,6 +10,10 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.{test,spec}.{ts,tsx}'],
+    // tests/build/ runs real `next build` invocations against fixture
+    // apps (~20-30s each) - excluded from the default fast run, run
+    // explicitly via `npm run test:build`.
+    exclude: process.env.BUILD_TESTS ? [] : ['tests/build/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
