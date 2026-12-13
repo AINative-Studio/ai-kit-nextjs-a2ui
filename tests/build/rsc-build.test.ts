@@ -1,5 +1,5 @@
 /**
- * RSC Build Regression Test (#2, #4)
+ * RSC Build Regression Test (#2, #4, #5)
  *
  * react-dom/server's renderToString can't exercise an async Server
  * Component the way Next.js's own RSC bundler does (confirmed: it
@@ -14,7 +14,13 @@
  *
  * One `next build` invocation compiles every page in the fixture app
  * (app/page.tsx for A2UIServerRenderer, app/streaming/page.tsx for
- * A2UIStreamingRenderer) in a single pass, so both are covered here.
+ * A2UIStreamingRenderer, app/api/a2ui/route.ts for A2UIEdgeHandler) in
+ * a single pass, so all three are covered here. For the edge route
+ * specifically, a successful build is real evidence of edge
+ * compatibility, not just a grep for Node API names: Next.js's build
+ * step itself validates that a route marked `runtime = 'edge'` only
+ * uses APIs the Edge Runtime actually supports, and fails the build if
+ * it doesn't.
  */
 import { describe, it, expect } from 'vitest'
 import { execFile } from 'node:child_process'
@@ -31,8 +37,11 @@ describe('RSC build', () => {
 
     const nextBin = path.resolve(__dirname, '../../node_modules/.bin/next')
 
-    await expect(
-      execFileAsync(nextBin, ['build'], { cwd: fixtureDir, timeout: 120_000 })
-    ).resolves.toBeDefined()
+    const result = await execFileAsync(nextBin, ['build'], { cwd: fixtureDir, timeout: 120_000 })
+    expect(result).toBeDefined()
+    // Next.js's route summary marks an edge-runtime route with a
+    // dynamic-function marker ('ƒ') and reports it at all only if the
+    // build accepted it as edge-compatible.
+    expect(result.stdout).toContain('/api/a2ui')
   }, 150_000)
 })
