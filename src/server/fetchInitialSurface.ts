@@ -4,9 +4,12 @@
  * initial createSurface message, then disconnects - used by
  * A2UIServerRenderer to pre-render the agent's starting UI on the
  * server for SEO, before the client takes over the live connection.
+ * Also the implementation behind actions/fetchA2UIState, the
+ * client-triggered Server Action equivalent of this same operation.
  */
 import type { A2UIComponent, A2UIMessage } from '@ainative/ai-kit-a2ui-core/types'
 import { A2UITransport } from '@ainative/ai-kit-a2ui-core/transport'
+import { buildAgentUrl } from '../shared/buildAgentUrl'
 
 export interface InitialSurface {
   surfaceId: string
@@ -17,6 +20,8 @@ export interface InitialSurface {
 export interface FetchInitialSurfaceOptions {
   /** How long to wait for createSurface before rejecting. Default 5000ms. */
   timeoutMs?: number
+  /** Optional API key, sent as a query parameter (see sendAgentAction's docs for why). */
+  apiKey?: string
 }
 
 /**
@@ -28,10 +33,10 @@ export function fetchInitialSurface(
   agentUrl: string,
   options: FetchInitialSurfaceOptions = {}
 ): Promise<InitialSurface> {
-  const { timeoutMs = 5000 } = options
+  const { timeoutMs = 5000, apiKey } = options
 
   return new Promise((resolve, reject) => {
-    const transport = new A2UITransport(agentUrl)
+    const transport = new A2UITransport(buildAgentUrl(agentUrl, apiKey))
     let settled = false
 
     const timer = setTimeout(() => {
