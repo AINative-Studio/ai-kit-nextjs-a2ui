@@ -15,3 +15,14 @@
  * boundary for ComponentMapper.
  */
 export { A2UIRenderer, ComponentMapper } from '@ainative/ai-kit-a2ui'
+
+/**
+ * A no-op onAction, defined inside this 'use client' module so it's a
+ * stable reference to a function that already lives in the client
+ * bundle - unlike `onAction ?? (() => {})` written inline at a
+ * server-side call site (e.g. StreamedComponent), which creates a
+ * fresh closure during server rendering that Next.js refuses to pass
+ * across the Server/Client Component boundary ("Event handlers cannot
+ * be passed to Client Component props").
+ */
+export function noopAction(): void {}
