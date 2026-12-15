@@ -6,7 +6,7 @@
  * A2UIStreamingRenderer, one per slot) catches the suspension and
  * shows its fallback until this resolves.
  */
-import { ComponentMapper } from '../shared/A2UIClientBoundary'
+import { ComponentMapper, noopAction } from '../shared/A2UIClientBoundary'
 import type { A2UIComponent } from '@ainative/ai-kit-a2ui-core/types'
 import type { SuspenseResource } from './createSuspenseResource'
 
@@ -25,7 +25,7 @@ export function StreamedComponent({ resource, componentsById, dataModel, onActio
       component={component}
       componentsById={componentsById}
       dataModel={dataModel}
-      onAction={onAction ?? (() => {})}
+      onAction={onAction ?? noopAction}
     />
   )
 }
