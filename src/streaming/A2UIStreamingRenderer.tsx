@@ -20,6 +20,33 @@
  *   )
  * }
  * ```
+ *
+ * @remarks
+ * **No live data-model subscription.** This is an async **Server
+ * Component** - its entire render happens once per request, from a
+ * one-shot connection (`createStreamingSurface`, constructed
+ * internally and not exposed to the caller). A later agent
+ * `updateDataModel` push is received by that connection but has no
+ * path to reach the already-rendered client; values will NOT update
+ * live the way they do with `A2UIRenderer`/`A2UIServerRenderer`'s
+ * client-side connection (which re-renders via `useState`/
+ * `useEffect` on every push). This is a real limitation, not
+ * by-design: see https://github.com/AINative-Studio/ai-kit-nextjs-a2ui/issues/23
+ * for the full writeup, including why a client-side companion fix
+ * would require a second, separately-connected data path rather than
+ * a small bounded change (the live `StreamingSurface` object cannot
+ * cross the Server/Client Component boundary as a prop).
+ *
+ * Two ways to get fresher data today:
+ * - `useA2UICache().invalidate()` on a client-side interval (see the
+ *   README's Hooks Reference) re-runs this whole Server Component
+ *   tree against a brand-new agent connection. Simple, but reopens
+ *   the WebSocket and briefly re-shows `fallback` on every refresh.
+ * - For partial updates without a full refresh, call
+ *   `createStreamingSurface(agentUrl)` yourself from a Client
+ *   Component and subscribe via `surface.onDataModelChange(listener)`
+ *   (exported from this same `./streaming` subpath) to drive your own
+ *   data-bound UI independently of this renderer's Suspense tree.
  */
 import { Suspense, type ComponentType, type ReactNode } from 'react'
 import type { A2UIComponent } from '@ainative/ai-kit-a2ui-core/types'
