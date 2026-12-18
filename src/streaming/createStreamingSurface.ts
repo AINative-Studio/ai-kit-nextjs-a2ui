@@ -14,6 +14,16 @@
  * apply in place once it exists, the same as the non-streaming
  * renderer, since re-suspending a component that already rendered
  * would discard its local state for no protocol-level reason.
+ *
+ * `onDataModelChange` below exists for exactly this: `createSurface`
+ * itself (used internally by `A2UIStreamingRenderer`, which renders
+ * server-side exactly once per request) has no path to deliver a
+ * later `updateDataModel` push to an already-rendered client - see
+ * https://github.com/AINative-Studio/ai-kit-nextjs-a2ui/issues/23.
+ * A consumer who needs live data-model updates through the streaming
+ * path should call `createStreamingSurface` directly from a Client
+ * Component and subscribe via `onDataModelChange`, rather than going
+ * through `A2UIStreamingRenderer`.
  */
 import type { A2UIComponent, A2UIMessage } from '@ainative/ai-kit-a2ui-core/types'
 import { A2UITransport } from '@ainative/ai-kit-a2ui-core/transport'

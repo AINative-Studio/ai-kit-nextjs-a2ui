@@ -275,4 +275,66 @@ describe('createStreamingSurface', () => {
     surface.disconnect()
     expect(lastWebSocketInstance!.closeCalls).toBe(1)
   })
+
+  // Issue #23: A2UIStreamingRenderer has no path to deliver a later
+  // updateDataModel push to an already-rendered client, since it's an
+  // async Server Component that renders once per request. The
+  // documented escape hatch (README + this module's own docblock) is
+  // for a consumer to call createStreamingSurface directly from a
+  // Client Component and subscribe via onDataModelChange, entirely
+  // independent of A2UIStreamingRenderer. This proves that escape
+  // hatch actually works across multiple push cycles, the same shape
+  // as the issue's real repro (an agent pushing updateDataModel on an
+  // interval).
+  it('delivers multiple live updateDataModel pushes to an onDataModelChange subscriber, independent of any renderer', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com')
+    await waitUntilOpen()
+
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'createSurface',
+          surfaceId: 'surface-1',
+          components: [],
+          dataModel: { ticks: 0 },
+        }),
+      })
+    )
+
+    const seen: Array<Record<string, unknown>> = []
+    const unsubscribe = surface.onDataModelChange(() => {
+      seen.push(surface.getDataModel())
+    })
+
+    for (let tick = 1; tick <= 3; tick++) {
+      lastWebSocketInstance!.onmessage!(
+        new MessageEvent('message', {
+          data: JSON.stringify({
+            type: 'updateDataModel',
+            surfaceId: 'surface-1',
+            updates: [{ path: '/ticks', operation: 'set', value: tick }],
+          }),
+        })
+      )
+    }
+
+    expect(seen).toEqual([{ ticks: 1 }, { ticks: 2 }, { ticks: 3 }])
+    expect(surface.getDataModel()).toEqual({ ticks: 3 })
+
+    unsubscribe()
+    // After unsubscribing, further pushes must not notify the removed listener.
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', {
+        data: JSON.stringify({
+          type: 'updateDataModel',
+          surfaceId: 'surface-1',
+          updates: [{ path: '/ticks', operation: 'set', value: 4 }],
+        }),
+      })
+    )
+    expect(seen).toHaveLength(3)
+    expect(surface.getDataModel()).toEqual({ ticks: 4 })
+
+    surface.disconnect()
+  })
 })
