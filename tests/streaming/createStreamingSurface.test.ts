@@ -337,4 +337,28 @@ describe('createStreamingSurface', () => {
 
     surface.disconnect()
   })
+
+  it('rejects expectedCount when the connection fails', async () => {
+    const connectSpy = vi.spyOn(A2UITransport.prototype, 'connect').mockRejectedValue(new Error('connect failed'))
+    await expect(createStreamingSurface('wss://agent.example.com').expectedCount).rejects.toThrow('connect failed')
+    connectSpy.mockRestore()
+  })
+
+  it('rejects expectedCount when the agent never sends a surface', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com', { timeoutMs: 30 })
+    await expect(surface.expectedCount).rejects.toThrow('timed out after 30ms')
+  })
+
+  it('lists the components that have arrived', async () => {
+    const surface = createStreamingSurface('wss://agent.example.com')
+    await waitUntilOpen()
+    expect(surface.getComponents()).toEqual([])
+    const components = [{ id: 'a', type: 'text' }, { id: 'b', type: 'text' }]
+    lastWebSocketInstance!.onmessage!(
+      new MessageEvent('message', { data: JSON.stringify({ type: 'createSurface', surfaceId: 's', components }) })
+    )
+    await surface.expectedCount
+    expect(surface.getComponents()).toEqual(components)
+    surface.disconnect()
+  })
 })

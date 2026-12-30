@@ -49,120 +49,82 @@
  *   data-bound UI independently of this renderer's Suspense tree.
  */
 import { Suspense, type ComponentType, type ReactNode } from 'react'
-import type { A2UIComponent } from '@ainative/ai-kit-a2ui-core/types'
 import { createStreamingSurface, type StreamingSurface } from './createStreamingSurface'
 import { StreamedComponent } from './StreamedComponent'
 
 export interface A2UIStreamingRendererProps {
   /** The agent's WebSocket URL. Typically read from a server-only env var. */
   agentUrl: string
-  /** Shown in place of each not-yet-arrived component. */
+  /** Shown while waiting for the agent. */
   fallback: ReactNode
-  /** Maximum number of component slots to render Suspense boundaries for while expectedCount is still unknown. */
+  /** Shown when the agent cannot be reached or does not answer in time. */
+  errorFallback?: ReactNode
+  /** How long to wait for the agent's surface. Default 30000ms. */
+  timeoutMs?: number
+  /** @deprecated Has no effect. Every component the agent sends is rendered. */
   maxPendingSlots?: number
   onAction?: (action: string, context: Record<string, unknown>) => void
 }
 
-async function StreamingSlots({
-  surface,
-  fallback,
-  maxPendingSlots,
-  onAction,
-}: {
+type StreamingSlotsProps = Pick<A2UIStreamingRendererProps, 'fallback' | 'errorFallback' | 'onAction'> & {
   surface: StreamingSurface
-  fallback: ReactNode
-  maxPendingSlots: number
-  onAction?: (action: string, context: Record<string, unknown>) => void
-}) {
-  const count = await surface.expectedCount
-  const slotCount = Math.min(count, maxPendingSlots)
-  const indices = Array.from({ length: slotCount }, (_, i) => i)
+}
 
-  // componentsById needs the full set to resolve a container's
-  // children, but a streaming surface doesn't have that until every
-  // slot has arrived - each StreamedComponent reads the ids it can
-  // from a function Suspense re-invokes on every render, rather than
-  // a snapshot taken once here.
-  function componentsById(): Record<string, A2UIComponent> {
-    const byId: Record<string, A2UIComponent> = {}
-    for (const index of indices) {
-      try {
-        const component = surface.componentAt(index).read()
-        byId[component.id] = component
-      } catch {
-        // Not arrived yet - fine, a container referencing this id
-        // simply won't resolve it until this function is called again
-        // after the slot resolves.
-      }
-    }
-    return byId
+async function StreamingSlots({ surface, fallback, errorFallback, onAction }: StreamingSlotsProps) {
+  try {
+    await surface.expectedCount
+  } catch (error) {
+    console.error('[a2ui] The agent surface could not be loaded:', error)
+    return <>{errorFallback ?? <p role="alert">This section could not be loaded.</p>}</>
+  } finally {
+    // This render only ever uses the first surface, so an open connection
+    // would be left behind on the server after every request
+    surface.disconnect()
   }
+
+  const components = surface.getComponents()
+  const componentsById = Object.fromEntries(components.map((component) => [component.id, component]))
+  // A child is rendered by its parent, so it must not be rendered here as well
+  const childIds = new Set(components.flatMap((component) => component.children ?? []))
 
   return (
     <>
-      {indices.map((index) => (
-        <Suspense key={index} fallback={fallback}>
-          <StreamedComponentSlot
-            surface={surface}
-            index={index}
-            componentsById={componentsById}
-            onAction={onAction}
-          />
-        </Suspense>
-      ))}
+      {components.map((component, index) =>
+        childIds.has(component.id) ? null : (
+          <Suspense key={component.id} fallback={fallback}>
+            <StreamedComponent
+              resource={surface.componentAt(index)}
+              componentsById={componentsById}
+              dataModel={surface.getDataModel()}
+              onAction={onAction}
+            />
+          </Suspense>
+        )
+      )}
     </>
-  )
-}
-
-function StreamedComponentSlot({
-  surface,
-  index,
-  componentsById,
-  onAction,
-}: {
-  surface: StreamingSurface
-  index: number
-  componentsById: () => Record<string, A2UIComponent>
-  onAction?: (action: string, context: Record<string, unknown>) => void
-}) {
-  return (
-    <StreamedComponent
-      resource={surface.componentAt(index)}
-      componentsById={componentsById()}
-      dataModel={surface.getDataModel()}
-      onAction={onAction}
-    />
   )
 }
 
 export function A2UIStreamingRenderer({
   agentUrl,
   fallback,
-  maxPendingSlots = 20,
+  errorFallback,
+  timeoutMs,
   onAction,
 }: A2UIStreamingRendererProps) {
-  const surface = createStreamingSurface(agentUrl)
+  const surface = createStreamingSurface(agentUrl, { timeoutMs })
 
-  // @types/react 18, which this package still supports, doesn't model an async function component as a valid
-  // JSX element type - React 18 shipped async Server Components
-  // before its own types caught up (fixed in React 19's types). The
-  // runtime behavior is correct, and this exact pattern - an async
-  // component nested as another component's JSX child - is how
-  // Next.js's own App Router examples use Server Components; this
-  // cast only tells TypeScript what's already true at runtime.
-  const AsyncStreamingSlots = StreamingSlots as unknown as ComponentType<{
-    surface: StreamingSurface
-    fallback: ReactNode
-    maxPendingSlots: number
-    onAction?: (action: string, context: Record<string, unknown>) => void
-  }>
+  // @types/react 18, which this package still supports, does not accept an
+  // async component as a JSX element type. It works at runtime, and React
+  // 19's types allow it, so this cast only satisfies the compiler.
+  const AsyncStreamingSlots = StreamingSlots as unknown as ComponentType<StreamingSlotsProps>
 
   return (
     <Suspense fallback={fallback}>
       <AsyncStreamingSlots
         surface={surface}
         fallback={fallback}
-        maxPendingSlots={maxPendingSlots}
+        errorFallback={errorFallback}
         onAction={onAction}
       />
     </Suspense>

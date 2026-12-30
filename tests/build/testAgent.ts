@@ -12,16 +12,23 @@ import { WebSocketServer } from 'ws'
 
 export interface TestAgent {
   url: string
+  /** Connections that are still open */
+  openConnections(): number
+  /** The path each connection asked for, including its query */
+  requestedPaths: string[]
   close(): Promise<void>
 }
 
-export function startTestAgent(components: Array<{ id: string; type: string; properties: Record<string, unknown> }>): Promise<TestAgent> {
+export function startTestAgent(components: Array<{ id: string; type: string; properties?: Record<string, unknown>; children?: string[] }>): Promise<TestAgent> {
+  const requestedPaths: string[] = []
   return new Promise((resolve) => {
     const wss = new WebSocketServer({ port: 0 }, () => {
       const address = wss.address()
       const port = typeof address === 'object' && address ? address.port : 0
       resolve({
         url: `ws://localhost:${port}`,
+        openConnections: () => wss.clients.size,
+        requestedPaths,
         close: () =>
           new Promise((closeResolve, closeReject) => {
             wss.close((err) => (err ? closeReject(err) : closeResolve()))
@@ -29,7 +36,8 @@ export function startTestAgent(components: Array<{ id: string; type: string; pro
       })
     })
 
-    wss.on('connection', (socket) => {
+    wss.on('connection', (socket, request) => {
+      requestedPaths.push(request.url ?? '')
       socket.send(
         JSON.stringify({
           type: 'createSurface',

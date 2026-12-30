@@ -25,7 +25,7 @@
  * only manifests when a component genuinely resolves and renders
  * through ComponentMapper, which the second test below exists for.
  */
-import { describe, it, expect } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { rm } from 'node:fs/promises'
@@ -92,6 +92,69 @@ describe('RSC build', () => {
       await agent.close()
     }
   }, 60_000)
+
+  describe('with a whole surface', () => {
+    const texts = Array.from({ length: 25 }, (_, i) => ({
+      id: `extra-${i}`,
+      type: 'text',
+      properties: { value: `Extra ${i}.` },
+    }))
+    const components = [
+      { id: 'box', type: 'card', properties: { title: 'Card title' }, children: ['inside'] },
+      { id: 'inside', type: 'text', properties: { value: 'Inside the card' } },
+      ...texts,
+    ]
+    const port = 3098
+    const visible = async (path: string) => {
+      const response = await fetch(`http://localhost:${port}${path}`)
+      return (await response.text()).replace(/<script[\s\S]*?<\/script>/g, '')
+    }
+    const count = (html: string, text: string) => html.split(text).length - 1
+
+    let agent: Awaited<ReturnType<typeof startTestAgent>>
+    let server: ReturnType<typeof spawn>
+
+    beforeAll(async () => {
+      agent = await startTestAgent(components)
+      server = spawn(nextBin, ['start', '-p', String(port)], {
+        cwd: fixtureDir,
+        env: { ...process.env, STREAMING_LIVE_AGENT_URL: agent.url },
+      })
+      await waitForServerReady(server)
+    }, 60_000)
+
+    afterAll(async () => {
+      server.kill()
+      await agent.close().catch(() => {})
+    })
+
+    it('streams a child once, inside its parent, and every other component', async () => {
+      const html = await visible('/streaming-live')
+      expect(count(html, 'Card title')).toBe(1)
+      expect(count(html, 'Inside the card')).toBe(1)
+      expect(html).toContain('Extra 24.')
+    })
+
+    it('closes its agent connection after streaming', async () => {
+      await visible('/streaming-live')
+      await vi.waitFor(() => expect(agent.openConnections()).toBe(0), { timeout: 3000 })
+    })
+
+    it('puts the surface in the HTML of A2UIServerRenderer, and passes on the API key', async () => {
+      const html = await visible('/server-live')
+      expect(html).toContain('Inside the card')
+      expect(html).not.toContain('Connecting to agent')
+      expect(agent.requestedPaths).toContain('/?apiKey=server-secret')
+    })
+
+    it('says so, and does not hang, when the agent is unreachable', async () => {
+      await agent.close().catch(() => {})
+      const started = Date.now()
+      const html = await visible('/streaming-live')
+      expect(Date.now() - started).toBeLessThan(5000)
+      expect(html).toContain('could not be loaded')
+    }, 10_000)
+  })
 })
 
 function waitForServerReady(server: ReturnType<typeof spawn>): Promise<void> {

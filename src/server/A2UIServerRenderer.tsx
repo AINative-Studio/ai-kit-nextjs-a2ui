@@ -8,6 +8,9 @@
  * the live WebSocket connection, picking up right where the server
  * left off via initialComponents/initialDataModel.
  *
+ * `apiKey` is used for the server's request only. It is never sent to
+ * the browser, so the live connection opens without it.
+ *
  * @example
  * ```tsx
  * // app/dashboard/page.tsx (Server Component)
@@ -26,8 +29,8 @@ export interface A2UIServerRendererProps extends FetchInitialSurfaceOptions {
   agentUrl: string
 }
 
-export async function A2UIServerRenderer({ agentUrl, timeoutMs }: A2UIServerRendererProps) {
-  const initial = await fetchInitialSurface(agentUrl, { timeoutMs })
+export async function A2UIServerRenderer({ agentUrl, timeoutMs, apiKey }: A2UIServerRendererProps) {
+  const initial = await fetchInitialSurface(agentUrl, { timeoutMs, ...(apiKey && { apiKey }) })
 
   return (
     <A2UIRenderer
