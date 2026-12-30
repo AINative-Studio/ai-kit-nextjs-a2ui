@@ -3,9 +3,8 @@
 /**
  * useOptimisticA2UI
  * A manual fallback for React's useOptimistic hook, which doesn't
- * exist in React 18 (it shipped in React 19) - this package's React
- * peer range is pinned to ^18.3.0 to match @ainative/ai-kit-a2ui's own
- * peer range, which can't move to 19 yet either. Matches
+ * exist in React 18 (it shipped in React 19), so this hook works the
+ * same way on both versions this package supports. Matches
  * useOptimistic's (state, addOptimistic) return shape: calling
  * addOptimistic immediately shows the optimistic value; the next
  * render that passes a `baseState` clears the override and goes back

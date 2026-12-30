@@ -4,7 +4,7 @@
 
 A2UI (Agent-to-User Interface) renderer for Next.js App Router: Server Components, Server Actions, Streaming SSR, and Edge Runtime support, extending `@ainative/ai-kit-a2ui` (the React renderer).
 
-**Tech stack**: TypeScript, Next.js (App Router, 14+), React 18.3, `tsup` (build), `vitest` (tests).
+**Tech stack**: TypeScript, Next.js (App Router, 14+), React 18.3+ or 19, `tsup` (build), `vitest` (tests).
 
 ## No AI Attribution (Zero Tolerance)
 
@@ -42,7 +42,7 @@ Server Components/Actions tests render to strings in a Node context (`vitest.con
 ## Peer Dependencies
 
 - `next`: `^14.0.0 || ^15.0.0 || ^16.0.0`
-- `react` / `react-dom`: `^18.3.0` (matches `@ainative/ai-kit-a2ui`'s own peer range - this package cannot support React 19 until that one does)
+- `react` / `react-dom`: `^18.3.0 || ^19.0.0` (matches `@ainative/ai-kit-a2ui`'s own peer range)
 
 ## Related Repos
 

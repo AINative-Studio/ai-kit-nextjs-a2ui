@@ -143,8 +143,7 @@ export function A2UIStreamingRenderer({
 }: A2UIStreamingRendererProps) {
   const surface = createStreamingSurface(agentUrl)
 
-  // @types/react (pinned to the React 18 peer range this package
-  // supports) doesn't model an async function component as a valid
+  // @types/react 18, which this package still supports, doesn't model an async function component as a valid
   // JSX element type - React 18 shipped async Server Components
   // before its own types caught up (fixed in React 19's types). The
   // runtime behavior is correct, and this exact pattern - an async

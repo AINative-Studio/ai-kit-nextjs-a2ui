@@ -22,7 +22,7 @@ Next.js App Router integration for the [A2UI protocol (v0.9)](https://github.com
 
 - **Node.js** >= 18.0.0
 - **Next.js** 14, 15, or 16 (App Router; this package has no Pages Router support)
-- **React** 18.3+ (peer dependency, not bundled - pinned to the 18.x range because `useOptimisticA2UI` exists specifically as a manual fallback for `useOptimistic`, which only shipped in React 19)
+- **React** 18.3+ or 19 (peer dependency, not bundled)
 - A running **A2UI agent** to connect to over WebSocket - see [`examples/`](./examples) for three complete, runnable agents (Python)
 
 ## Installation
@@ -42,7 +42,7 @@ pnpm add @ainative/ai-kit-nextjs-a2ui
 ### Peer Dependencies
 
 ```bash
-npm install next@^15.0.0 react@^18.3.0 react-dom@^18.3.0
+npm install next react react-dom
 ```
 
 ## Package Entry Points
@@ -170,7 +170,7 @@ const [state, addOptimistic] = useOptimisticA2UI(baseState)
 addOptimistic(nextValue) // shows immediately, reconciles on the next real baseState
 ```
 
-A manual fallback for React's `useOptimistic`, which doesn't exist in React 18 (it shipped in React 19) - this package's React peer range stays on 18.x to match `@ainative/ai-kit-a2ui`'s own peer range. Matches `useOptimistic`'s `[state, addOptimistic]` shape. With a `reducer`, `addOptimistic(optimisticValue)` computes the shown state as `reducer(baseState, optimisticValue)`; without one, the optimistic value becomes the new state directly - the common case for A2UI, where a Server Action's "optimistic" argument is usually already the next full data model.
+A manual fallback for React's `useOptimistic`, which doesn't exist in React 18 (it shipped in React 19). It works the same way on both versions. Matches `useOptimistic`'s `[state, addOptimistic]` shape. With a `reducer`, `addOptimistic(optimisticValue)` computes the shown state as `reducer(baseState, optimisticValue)`; without one, the optimistic value becomes the new state directly - the common case for A2UI, where a Server Action's "optimistic" argument is usually already the next full data model.
 
 ### `useA2UICache()`
 
