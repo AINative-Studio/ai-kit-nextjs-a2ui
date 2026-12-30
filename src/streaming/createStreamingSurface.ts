@@ -31,18 +31,32 @@ import { JSONPointer } from '@ainative/ai-kit-a2ui-core/json-pointer'
 import { createSuspenseResource, type SuspenseResource } from './createSuspenseResource'
 
 export interface StreamingSurface {
-  /** Resolves once the surface's expected component count is known (from createSurface). */
+  /**
+   * Resolves once the surface's expected component count is known (from
+   * createSurface). Rejects if the connection fails or times out first.
+   */
   expectedCount: Promise<number>
   /** Returns a Suspense resource for the component at `index`, in arrival order. */
   componentAt(index: number): SuspenseResource<A2UIComponent>
+  /** The components that have arrived so far, in order. */
+  getComponents(): A2UIComponent[]
   /** The live data model, updated in place as updateDataModel messages arrive. Not itself Suspense-driven. */
   getDataModel(): Record<string, unknown>
   onDataModelChange(listener: () => void): () => void
   disconnect(): void
 }
 
-export function createStreamingSurface(agentUrl: string): StreamingSurface {
+export interface StreamingSurfaceOptions {
+  /** How long to wait for createSurface before giving up. Default 30000ms. */
+  timeoutMs?: number
+}
+
+export function createStreamingSurface(
+  agentUrl: string,
+  { timeoutMs = 30_000 }: StreamingSurfaceOptions = {}
+): StreamingSurface {
   const transport = new A2UITransport(agentUrl)
+  const components: A2UIComponent[] = []
 
   let dataModel: Record<string, unknown> = {}
   const dataModelListeners = new Set<() => void>()
@@ -73,17 +87,32 @@ export function createStreamingSurface(agentUrl: string): StreamingSurface {
   }
 
   let resolveExpectedCount!: (count: number) => void
-  const expectedCount = new Promise<number>((resolve) => {
+  let rejectExpectedCount!: (err: unknown) => void
+  const expectedCount = new Promise<number>((resolve, reject) => {
     resolveExpectedCount = resolve
+    rejectExpectedCount = reject
   })
+  // A caller that only reads slots never awaits this, which is fine
+  expectedCount.catch(() => {})
 
-  transport.on('error', (err: Error) => {
+  const timer = setTimeout(() => {
+    fail(new Error(`createStreamingSurface timed out after ${timeoutMs}ms waiting for createSurface`))
+    transport.disconnect()
+  }, timeoutMs)
+
+  function fail(err: unknown) {
+    clearTimeout(timer)
+    rejectExpectedCount(err)
     for (const slot of slots) slot.reject(err)
-  })
+  }
+
+  transport.on('error', fail)
 
   transport.on('createSurface', (message: A2UIMessage) => {
     if (message.type !== 'createSurface') return
+    clearTimeout(timer)
     dataModel = message.dataModel || {}
+    components.splice(0, components.length, ...message.components)
     resolveExpectedCount(message.components.length)
     message.components.forEach((component, index) => {
       getOrCreateSlot(index).resolve(component)
@@ -96,6 +125,7 @@ export function createStreamingSurface(agentUrl: string): StreamingSurface {
     message.updates.forEach((update) => {
       if (update.operation === 'add' && update.component) {
         const index = arrivedCount
+        components.push(update.component)
         getOrCreateSlot(index).resolve(update.component)
         arrivedCount += 1
       }
@@ -120,14 +150,15 @@ export function createStreamingSurface(agentUrl: string): StreamingSurface {
     for (const listener of dataModelListeners) listener()
   })
 
-  transport.connect().catch((err: unknown) => {
-    for (const slot of slots) slot.reject(err)
-  })
+  transport.connect().catch(fail)
 
   return {
     expectedCount,
     componentAt(index: number) {
       return getOrCreateSlot(index).resource
+    },
+    getComponents() {
+      return components
     },
     getDataModel() {
       return dataModel
@@ -137,6 +168,7 @@ export function createStreamingSurface(agentUrl: string): StreamingSurface {
       return () => dataModelListeners.delete(listener)
     },
     disconnect() {
+      clearTimeout(timer)
       transport.disconnect()
     },
   }

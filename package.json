@@ -97,7 +97,7 @@
   },
   "dependencies": {
     "@ainative/ai-kit-a2ui": "^0.1.0-alpha.4",
-    "@ainative/ai-kit-a2ui-core": "^0.1.0-alpha.1"
+    "@ainative/ai-kit-a2ui-core": "^0.1.0-alpha.2"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",

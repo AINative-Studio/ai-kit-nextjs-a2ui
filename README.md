@@ -101,7 +101,7 @@ See [`examples/ecommerce`](./examples/ecommerce)'s "Checkout via Server Action" 
 
 ## Streaming SSR Guide
 
-`A2UIStreamingRenderer` wraps the agent connection in Suspense: it shows your `fallback` while waiting for the agent's `createSurface` message, then renders every component that message declares.
+`A2UIStreamingRenderer` wraps the agent connection in Suspense: it shows your `fallback` while waiting for the agent's `createSurface` message, then renders every component that message declares. Pass `errorFallback` to choose what shows when the agent cannot be reached or does not answer within `timeoutMs` (default 30 seconds). The connection closes once the surface has arrived.
 
 ```tsx
 // app/chat/page.tsx
